@@ -93,6 +93,32 @@ $script:MkvXaml = @'
         </StackPanel>
       </Border>
 
+      <!-- Extract tracks (mkvextract) -->
+      <Border Style="{DynamicResource Card}" Width="356" Margin="0,0,16,16" VerticalAlignment="Top">
+        <StackPanel>
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE896;" Style="{DynamicResource Icon}" Foreground="{DynamicResource InfoBrush}"/>
+            <TextBlock Text="Extract tracks" Style="{DynamicResource H2}" Margin="10,0,0,0"/>
+          </StackPanel>
+          <TextBlock Style="{DynamicResource Dim}" Margin="0,8,0,10"
+                     Text="Losslessly pulls streams out of every targeted MKV with mkvextract. Files are named name.trackID.language.ext with the right extension per codec (srt / ass / sup / ac3 / dts / flac / ...)."/>
+          <CheckBox x:Name="MkvXSubsEng" Content="English subtitles only" Margin="0,0,0,10"
+                    ToolTip="Only extract subtitle tracks tagged eng / en-*"/>
+          <Button x:Name="MkvXSubsBtn" Style="{DynamicResource BtnSecondary}" HorizontalContentAlignment="Left" Margin="0,0,0,8" Padding="12,9">
+            <StackPanel>
+              <TextBlock Text="Extract subtitle tracks" Style="{DynamicResource H3}"/>
+              <TextBlock Text="saved to the 'subtitles' subfolder" Style="{DynamicResource Small}" Margin="0,2,0,0"/>
+            </StackPanel>
+          </Button>
+          <Button x:Name="MkvXAudioBtn" Style="{DynamicResource BtnSecondary}" HorizontalContentAlignment="Left" Padding="12,9">
+            <StackPanel>
+              <TextBlock Text="Extract audio tracks" Style="{DynamicResource H3}"/>
+              <TextBlock Text="saved to the 'audio' subfolder" Style="{DynamicResource Small}" Margin="0,2,0,0"/>
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Border>
+
       <!-- Edit properties -->
       <Border Style="{DynamicResource Card}" Width="356" Margin="0,0,16,16" VerticalAlignment="Top">
         <StackPanel>
@@ -126,6 +152,7 @@ function Initialize-MkvPage {
     Bind-Els $page @('MkvRemoveAudioBtn','MkvRemoveSubsBtn','MkvRemoveBothBtn',
                      'MkvPreviewBtn','MkvMatchList','MkvAddAudioBtn','MkvAddSubsBtn','MkvAddBothBtn',
                      'MkvDelayFile','MkvDelayMs','MkvDelayBtn',
+                     'MkvXSubsEng','MkvXSubsBtn','MkvXAudioBtn',
                      'MkvPropTitle','MkvPropTags','MkvPropChapters','MkvPropAttach','MkvPropVName',
                      'MkvPropAName','MkvPropLang','MkvPropRunBtn')
 
@@ -149,6 +176,23 @@ function Initialize-MkvPage {
     $script:UI.MkvAddBothBtn.Add_Click({  Start-MkvAdd -Audio $true  -Subs $true  -Label 'Add audio + subtitle tracks' })
 
     $script:UI.MkvPreviewBtn.Add_Click({ Update-MkvMatchPreview })
+
+    $script:UI.MkvXSubsBtn.Add_Click({
+        $targets = Get-JobTargets @('.mkv')
+        if (@($targets).Count -eq 0) { Show-Note 'No MKV files in this folder.'; return }
+        $eng = [bool]$script:UI.MkvXSubsEng.IsChecked
+        $label = if ($eng) { 'Extract English subtitle tracks' } else { 'Extract subtitle tracks' }
+        Start-BatchJob -Title $label -Items (ConvertTo-JobItems $targets) `
+            -OpBody $script:Ops.ExtractSubs -Params @{ EngOnly = $eng } `
+            -Throttle ([int]$script:Settings.throttleMux)
+    })
+    $script:UI.MkvXAudioBtn.Add_Click({
+        $targets = Get-JobTargets @('.mkv')
+        if (@($targets).Count -eq 0) { Show-Note 'No MKV files in this folder.'; return }
+        Start-BatchJob -Title 'Extract audio tracks' -Items (ConvertTo-JobItems $targets) `
+            -OpBody $script:Ops.ExtractMkvAudioTracks -Params @{} `
+            -Throttle ([int]$script:Settings.throttleMux)
+    })
 
     $script:UI.MkvDelayBtn.Add_Click({
         $file = [string]$script:UI.MkvDelayFile.SelectedItem

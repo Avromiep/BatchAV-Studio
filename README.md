@@ -1,6 +1,6 @@
 # BatchAV Studio
 
-A modern desktop GUI for the **MKVmerge and FFmpeg Scripting Tool** (`BatchAV.ps1` v2.34.0 by Pete).
+A modern desktop GUI for the **MKVmerge and FFmpeg Scripting Tool** (`BatchAV.ps1` v3.5.0 by Pete).
 Every CLI function is preserved and wrapped in a clean, dark-themed, Fluent-style Windows app.
 
 ![tech](https://img.shields.io/badge/tech-WPF%20%2B%20PowerShell%207-blue)
@@ -17,7 +17,7 @@ Requires **PowerShell 7.4+** on Windows (no .NET SDK, no build step, nothing to 
 | Tool | Install |
 |---|---|
 | FFmpeg / ffprobe | `winget install Gyan.FFmpeg` |
-| MKVToolNix (mkvmerge, mkvpropedit) | `winget install MoritzBunkus.MKVToolNix` |
+| MKVToolNix (mkvmerge, mkvextract, mkvpropedit) | `winget install MoritzBunkus.MKVToolNix` |
 | tvmv (TV renaming, optional) | [github.com/keithfancher/tvmv](https://github.com/keithfancher/tvmv/releases/latest) |
 
 Paths are auto-detected (standard install locations + PATH) and can be overridden in **Settings**.
@@ -42,7 +42,7 @@ A banner warns you at startup if anything is missing.
 
 | CLI menu | GUI page |
 |---|---|
-| 2 MKV Tracks (remove/add/delay/propedit) | **MKV Tracks** |
+| 2 MKV Tracks (remove/add/delay/propedit/mkvextract) | **MKV Tracks** |
 | 3 Video Edit (convert/resize/split/combine/to-MKV/remove CC/M3U8) | **Video Edit** (sub-tabs) |
 | 4 Audio Edit (convert/split/extract/chapters/volume/combine) | **Audio Edit** (sub-tabs) |
 | 5 Analyze Files (7 reports) | **Analyze Files** (+ CSV/JSON export) |

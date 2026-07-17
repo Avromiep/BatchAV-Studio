@@ -1,5 +1,32 @@
 # Changelog
 
+## 3.1.0 — 2026-07-16
+
+Tracks the updated CLI (BatchAV.ps1 v3.5.0).
+
+### New: Extract tracks with mkvextract
+
+- New **Extract tracks** card on the MKV Tracks page, powered by `mkvextract.exe`
+  (part of MKVToolNix, now a managed tool with its own path, status dot and
+  auto-detection in Settings)
+- **Extract subtitle tracks** — losslessly pulls every subtitle stream out of each
+  targeted MKV into a `subtitles` subfolder, with an **English-only** filter option.
+  Extensions match the codec automatically: SRT, ASS/SSA, WebVTT, PGS (.sup),
+  VobSub (.idx + .sub)
+- **Extract audio tracks** — same for audio streams into an `audio` subfolder:
+  AC3, E-AC3, DTS, AAC, FLAC, TrueHD, Opus, Vorbis, MP3, PCM (.wav)
+- Extracted files are named `name.trackID.language[.track name].ext` so multi-track
+  files stay unambiguous
+- Both actions support checked-file targeting, dry run, cancel and the job queue
+  like every other batch action
+
+### Improvements from the updated CLI
+
+- **Edit MKV properties** now asks mkvmerge how many attachments each file actually
+  has and deletes exactly those, instead of blindly deleting slots 1–4
+- 2-pass encode log files now live in the Windows temp folder, keeping the working
+  folder clean during conversions
+
 ## 3.0.0 — 2026-07-15
 
 First release of **BatchAV Studio** — a complete desktop GUI for the *MKVmerge and FFmpeg

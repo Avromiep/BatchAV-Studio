@@ -24,6 +24,7 @@ function Get-DefaultSettings {
         # works on any computer. The first candidate doubles as the "expected location" shown
         # in Settings when a tool is missing.
         mkvmerge      = Find-Tool 'mkvmerge.exe'    @("$env:ProgramFiles\MKVToolNix\mkvmerge.exe", "${env:ProgramFiles(x86)}\MKVToolNix\mkvmerge.exe")
+        mkvextract    = Find-Tool 'mkvextract.exe'  @("$env:ProgramFiles\MKVToolNix\mkvextract.exe", "${env:ProgramFiles(x86)}\MKVToolNix\mkvextract.exe")
         mkvpropedit   = Find-Tool 'mkvpropedit.exe' @("$env:ProgramFiles\MKVToolNix\mkvpropedit.exe", "${env:ProgramFiles(x86)}\MKVToolNix\mkvpropedit.exe")
         ffmpeg        = Find-Tool 'ffmpeg.exe'      @("$env:LOCALAPPDATA\Microsoft\WinGet\Links\ffmpeg.exe")
         ffprobe       = Find-Tool 'ffprobe.exe'     @("$env:LOCALAPPDATA\Microsoft\WinGet\Links\ffprobe.exe")
@@ -64,7 +65,7 @@ function Load-Settings {
     }
     # Re-detect any tool path that no longer exists (e.g. moved install)
     $fresh = Get-DefaultSettings
-    foreach ($tool in 'mkvmerge','mkvpropedit','ffmpeg','ffprobe','tvmv') {
+    foreach ($tool in 'mkvmerge','mkvextract','mkvpropedit','ffmpeg','ffprobe','tvmv') {
         if (-not (Test-Path -LiteralPath ([string]$script:Settings[$tool]))) { $script:Settings[$tool] = $fresh[$tool] }
     }
     if ($script:Settings.recentFolders -isnot [System.Collections.IEnumerable] -or $script:Settings.recentFolders -is [string]) {
@@ -115,6 +116,7 @@ function Get-ToolPaths {
     # Plain hashtable handed to worker runspaces
     @{
         mkvmerge    = [string]$script:Settings.mkvmerge
+        mkvextract  = [string]$script:Settings.mkvextract
         mkvpropedit = [string]$script:Settings.mkvpropedit
         ffmpeg      = [string]$script:Settings.ffmpeg
         ffprobe     = [string]$script:Settings.ffprobe

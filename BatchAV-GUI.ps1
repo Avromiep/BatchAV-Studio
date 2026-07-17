@@ -6,7 +6,7 @@
 #Requires -Version 7.4
 
 $ErrorActionPreference = 'Stop'
-$script:AppVersion = '3.0.0'
+$script:AppVersion = '3.1.0'
 $script:SrcDir = Join-Path $PSScriptRoot 'src'
 
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml
@@ -411,6 +411,8 @@ $script:PaletteActions = @(
     @{ Name = 'Download M3U8 stream';           Hint = 'video';      Action = { Show-Page 'Video'; Select-VideoTab 'Tools' } }
     @{ Name = 'Remove audio / subtitle tracks'; Hint = 'mkv';        Action = { Show-Page 'Mkv' } }
     @{ Name = 'Add audio / subtitle tracks';    Hint = 'mkv';        Action = { Show-Page 'Mkv' } }
+    @{ Name = 'Extract subtitle tracks (mkvextract)'; Hint = 'mkv';  Action = { Show-Page 'Mkv' } }
+    @{ Name = 'Extract audio tracks (mkvextract)';    Hint = 'mkv';  Action = { Show-Page 'Mkv' } }
     @{ Name = 'Delay audio track';              Hint = 'mkv';        Action = { Show-Page 'Mkv' } }
     @{ Name = 'Edit MKV properties';            Hint = 'mkv';        Action = { Show-Page 'Mkv' } }
     @{ Name = 'Convert MP3 to M4A';             Hint = 'audio';      Action = { Show-Page 'Audio'; Select-AudioTab 'Convert' } }
@@ -531,7 +533,7 @@ Update-PresetCombo
 Initialize-JobPump
 Show-Page 'Dashboard'
 
-Write-UiLog 'Head' "BatchAV Studio v$script:AppVersion ready - ports the MKVmerge and FFmpeg Scripting Tool v2.34.0."
+Write-UiLog 'Head' "BatchAV Studio v$script:AppVersion ready - ports the MKVmerge and FFmpeg Scripting Tool v3.5.0."
 Write-UiLog 'Info' 'Tip: press Ctrl+K to search every action. Enable "Dry run" to preview commands without touching files.'
 Update-LogView
 

@@ -6,7 +6,7 @@
 #   $T    = tool paths hashtable (ffmpeg / ffprobe / mkvmerge / mkvpropedit / tvmv)
 # Helper functions available: Write-JobLog, Set-FileStatus, Add-JobResult,
 # Invoke-Tool, Ensure-Dir, Format-Timestamp.  Working directory = working folder.
-# The ffmpeg/mkvmerge arguments are ported 1:1 from BatchAV.ps1 v2.34.0.
+# The ffmpeg/mkvmerge arguments are ported 1:1 from BatchAV.ps1 v3.5.0.
 
 $script:Ops = @{}
 
@@ -83,7 +83,13 @@ $cmdArgs = @($Item.Name)
 if ($P.RemoveTags)     { $cmdArgs += @('--tags', 'all:') }
 if ($P.RemoveChapters) { $cmdArgs += @('--chapters', '') }
 if ($P.SetTitle)       { $cmdArgs += @('--edit', 'info', '--set', "title=$($Item.BaseName)") }
-if ($P.RemoveAttachments) { 1..4 | ForEach-Object { $cmdArgs += @('--delete-attachment', "$_") } }
+if ($P.RemoveAttachments) {
+    # delete only the attachments that actually exist (CLI v3.5.0 behavior)
+    $probe = Invoke-Tool $T.mkvmerge @('-J', $Item.Name) -ReadOnly -Quiet
+    $attCount = 0
+    try { $attCount = @(($probe.StdOut | ConvertFrom-Json).attachments).Count } catch { }
+    for ($i = 1; $i -le $attCount; $i++) { $cmdArgs += @('--delete-attachment', "$i") }
+}
 if ($P.ClearVideoName) { $cmdArgs += @('--edit', 'track:v1', '--set', 'name=') }
 if ($P.ClearAudioName -or ($P.AudioLang -and $P.AudioLang -ne 'none')) {
     $cmdArgs += @('--edit', 'track:a1')
@@ -97,6 +103,107 @@ if ($cmdArgs.Count -le 1) {
 $r = Invoke-Tool $T.mkvpropedit $cmdArgs
 if ($r.ExitCode -eq 0) { Set-FileStatus $Item.Name 'Completed' 'properties updated in place'; Write-JobLog 'Success' "$($Item.Name) - properties updated" }
 elseif ($r.ExitCode -eq 1) { Set-FileStatus $Item.Name 'Warning' 'mkvpropedit reported warnings' }
+else { Set-FileStatus $Item.Name 'Error' }
+'@
+
+# ======================= MKV: EXTRACT TRACKS (mkvextract) =======================
+# Ported from CLI v3.5.0: lossless track extraction with codec-aware extensions.
+# File naming: <base>.<trackID>.<lang>[.<track name>].<ext>
+
+$script:Ops.ExtractSubs = @'
+param($Item, $P, $T)
+Set-FileStatus $Item.Name 'Processing' 'reading track list'
+$probe = Invoke-Tool $T.mkvmerge @('-J', $Item.Name) -ReadOnly -Quiet
+$info = $null
+try { $info = $probe.StdOut | ConvertFrom-Json } catch { }
+if (-not $info -or -not $info.tracks) {
+    Set-FileStatus $Item.Name 'Error' 'could not read track list'
+    Write-JobLog 'Error' "$($Item.Name): mkvmerge could not identify the file."
+    return
+}
+$subs = @($info.tracks | Where-Object { $_.type -eq 'subtitles' })
+if ($P.EngOnly) {
+    $subs = @($subs | Where-Object {
+        $_.properties.language -eq 'eng' -or $_.properties.language_ietf -like 'en*'
+    })
+}
+if ($subs.Count -eq 0) {
+    $what = if ($P.EngOnly) { 'English subtitle' } else { 'subtitle' }
+    Set-FileStatus $Item.Name 'Skipped' "no $what tracks"
+    Write-JobLog 'Warn' "$($Item.Name): no $what tracks - skipped."
+    return
+}
+Ensure-Dir 'subtitles'
+Set-FileStatus $Item.Name 'Processing' "extracting $($subs.Count) subtitle track(s)"
+$specs = foreach ($s in $subs) {
+    $ext = switch -Wildcard ($s.properties.codec_id) {
+        'S_TEXT/ASS'    { 'ass' }
+        'S_TEXT/SSA'    { 'ass' }
+        'S_TEXT/UTF8'   { 'srt' }
+        'S_TEXT/ASCII'  { 'srt' }
+        'S_TEXT/WEBVTT' { 'vtt' }
+        'S_HDMV/PGS'    { 'sup' }
+        'S_VOBSUB'      { 'idx' }   # mkvextract writes the paired .sub too
+        default         { 'sub' }
+    }
+    $lang = if ($s.properties.language) { $s.properties.language } else { 'und' }
+    $name = ''
+    if ($s.properties.track_name) {
+        $clean = (($s.properties.track_name -replace '[\\/:*?"<>|]', '') -replace '\s+', ' ').Trim()
+        if ($clean) { $name = ".$clean" }
+    }
+    "$($s.id):.\subtitles\$($Item.BaseName).$($s.id).$lang$name.$ext"
+}
+$r = Invoke-Tool $T.mkvextract (@($Item.Name, 'tracks') + $specs)
+if ($r.ExitCode -eq 0) { Set-FileStatus $Item.Name 'Completed' "$($subs.Count) track(s) saved to subtitles\"; Write-JobLog 'Success' "$($Item.Name) - $($subs.Count) subtitle track(s) extracted" }
+elseif ($r.ExitCode -eq 1) { Set-FileStatus $Item.Name 'Warning' 'mkvextract reported warnings' }
+else { Set-FileStatus $Item.Name 'Error' }
+'@
+
+$script:Ops.ExtractMkvAudioTracks = @'
+param($Item, $P, $T)
+Set-FileStatus $Item.Name 'Processing' 'reading track list'
+$probe = Invoke-Tool $T.mkvmerge @('-J', $Item.Name) -ReadOnly -Quiet
+$info = $null
+try { $info = $probe.StdOut | ConvertFrom-Json } catch { }
+if (-not $info -or -not $info.tracks) {
+    Set-FileStatus $Item.Name 'Error' 'could not read track list'
+    Write-JobLog 'Error' "$($Item.Name): mkvmerge could not identify the file."
+    return
+}
+$auds = @($info.tracks | Where-Object { $_.type -eq 'audio' })
+if ($auds.Count -eq 0) {
+    Set-FileStatus $Item.Name 'Skipped' 'no audio tracks'
+    Write-JobLog 'Warn' "$($Item.Name): no audio tracks - skipped."
+    return
+}
+Ensure-Dir 'audio'
+Set-FileStatus $Item.Name 'Processing' "extracting $($auds.Count) audio track(s)"
+$specs = foreach ($a in $auds) {
+    $ext = switch -Wildcard ($a.properties.codec_id) {
+        'A_AC3'     { 'ac3' }
+        'A_EAC3'    { 'eac3' }
+        'A_DTS'     { 'dts' }
+        'A_AAC*'    { 'aac' }
+        'A_FLAC'    { 'flac' }
+        'A_TRUEHD'  { 'thd' }
+        'A_OPUS'    { 'opus' }
+        'A_VORBIS'  { 'ogg' }
+        'A_MPEG/L3' { 'mp3' }
+        'A_PCM*'    { 'wav' }
+        default     { 'bin' }
+    }
+    $lang = if ($a.properties.language) { $a.properties.language } else { 'und' }
+    $name = ''
+    if ($a.properties.track_name) {
+        $clean = (($a.properties.track_name -replace '[\\/:*?"<>|]', '') -replace '\s+', ' ').Trim()
+        if ($clean) { $name = ".$clean" }
+    }
+    "$($a.id):.\audio\$($Item.BaseName).$($a.id).$lang$name.$ext"
+}
+$r = Invoke-Tool $T.mkvextract (@($Item.Name, 'tracks') + $specs)
+if ($r.ExitCode -eq 0) { Set-FileStatus $Item.Name 'Completed' "$($auds.Count) track(s) saved to audio\"; Write-JobLog 'Success' "$($Item.Name) - $($auds.Count) audio track(s) extracted" }
+elseif ($r.ExitCode -eq 1) { Set-FileStatus $Item.Name 'Warning' 'mkvextract reported warnings' }
 else { Set-FileStatus $Item.Name 'Error' }
 '@
 
@@ -119,7 +226,8 @@ if ($P.Mode -eq 'crf') {
     if ($r.ExitCode -eq 0) { Set-FileStatus $Item.Name 'Completed' 'saved to completed\'; Write-JobLog 'Success' "$($Item.Name) - encode completed" }
     else { Set-FileStatus $Item.Name 'Error' }
 } else {
-    $plf = "$($Item.BaseName)_2pass"
+    # 2-pass log lives in TEMP so the working folder stays clean (CLI v3.5.0 behavior)
+    $plf = Join-Path $env:TEMP "$($Item.BaseName)_2pass"
     Set-FileStatus $Item.Name 'Processing' "pass 1 of 2 ($($P.Encoder) $($P.Bitrate))"
     Write-JobLog 'Info' "$($Item.Name) - pass 1 ($($P.Encoder), $($P.Bitrate))..."
     $r1 = Invoke-Tool $T.ffmpeg (@('-nostdin', '-loglevel', 'warning', '-i', $Item.Name, '-c:v', $enc, '-b:v', $P.Bitrate) + $svt + $vf + @('-pass', '1', '-passlogfile', $plf, '-an', '-f', 'null', 'NUL', '-y'))

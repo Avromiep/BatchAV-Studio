@@ -113,9 +113,9 @@ $script:SettingsXaml = @'
     <Border Style="{DynamicResource Card}" Margin="0,16,0,0">
       <StackPanel>
         <TextBlock Text="About" Style="{DynamicResource H2}"/>
-        <TextBlock Style="{DynamicResource Body}" Margin="0,10,0,0" Text="BatchAV Studio 3.0.0"/>
+        <TextBlock Style="{DynamicResource Body}" Margin="0,10,0,0" Text="BatchAV Studio 3.1.0"/>
         <TextBlock Style="{DynamicResource Dim}" Margin="0,4,0,0"
-                   Text="Desktop interface for the 'MKVmerge and FFmpeg Scripting Tool' v2.34.0 by Pete. All processing is done by FFmpeg, MKVToolNix and tvmv - thanks to their developers, and to Gyan Doshi for the Windows FFmpeg builds (gyan.dev/ffmpeg)."/>
+                   Text="Desktop interface for the 'MKVmerge and FFmpeg Scripting Tool' v3.5.0 by Pete. All processing is done by FFmpeg, MKVToolNix and tvmv - thanks to their developers, and to Gyan Doshi for the Windows FFmpeg builds (gyan.dev/ffmpeg)."/>
         <TextBlock Style="{DynamicResource Small}" Margin="0,8,0,0"
                    Text="Settings folder: %APPDATA%\BatchAV Studio"/>
       </StackPanel>
@@ -302,6 +302,7 @@ else { Set-FileStatus $Item.Name 'Warning' "$errors step(s) failed" }
 
 $script:ToolLabels = [ordered]@{
     mkvmerge    = 'mkvmerge.exe (MKVToolNix)'
+    mkvextract  = 'mkvextract.exe (MKVToolNix)'
     mkvpropedit = 'mkvpropedit.exe (MKVToolNix)'
     ffmpeg      = 'ffmpeg.exe'
     ffprobe     = 'ffprobe.exe'
@@ -400,7 +401,7 @@ function Show-MissingToolsPrompt {
 
 function Start-ToolInstall {
     param([switch]$SkipConfirm)
-    $needMkv    = -not ((Test-Path -LiteralPath ([string]$script:Settings.mkvmerge)) -and (Test-Path -LiteralPath ([string]$script:Settings.mkvpropedit)))
+    $needMkv    = -not ((Test-Path -LiteralPath ([string]$script:Settings.mkvmerge)) -and (Test-Path -LiteralPath ([string]$script:Settings.mkvextract)) -and (Test-Path -LiteralPath ([string]$script:Settings.mkvpropedit)))
     $needFfmpeg = -not ((Test-Path -LiteralPath ([string]$script:Settings.ffmpeg)) -and (Test-Path -LiteralPath ([string]$script:Settings.ffprobe)))
     $needTvmv   = -not (Test-Path -LiteralPath ([string]$script:Settings.tvmv))
     if (-not ($needMkv -or $needFfmpeg -or $needTvmv)) {
@@ -435,7 +436,7 @@ function Start-ToolInstall {
             }
             # re-detect everything else at the standard locations
             $fresh = Get-DefaultSettings
-            foreach ($t in @('mkvmerge','mkvpropedit','ffmpeg','ffprobe','tvmv')) {
+            foreach ($t in @('mkvmerge','mkvextract','mkvpropedit','ffmpeg','ffprobe','tvmv')) {
                 if (-not (Test-Path -LiteralPath ([string]$script:Settings[$t]))) {
                     $script:Settings[$t] = $fresh[$t]
                     if ($script:ToolRowMap[$t]) { $script:ToolRowMap[$t].Box.Text = [string]$fresh[$t] }
@@ -460,6 +461,7 @@ function Initialize-SettingsPage {
     $script:ToolRowMap = @{}
     foreach ($tool in @(
         @('mkvmerge',    'mkvmerge.exe    (MKVToolNix)'),
+        @('mkvextract',  'mkvextract.exe  (MKVToolNix)'),
         @('mkvpropedit', 'mkvpropedit.exe (MKVToolNix)'),
         @('ffmpeg',      'ffmpeg.exe'),
         @('ffprobe',     'ffprobe.exe'),
@@ -469,7 +471,7 @@ function Initialize-SettingsPage {
 
     $script:UI.SetDetectBtn.Add_Click({
         $fresh = Get-DefaultSettings
-        foreach ($t in @('mkvmerge','mkvpropedit','ffmpeg','ffprobe','tvmv')) {
+        foreach ($t in @('mkvmerge','mkvextract','mkvpropedit','ffmpeg','ffprobe','tvmv')) {
             $script:Settings[$t] = $fresh[$t]
             $script:ToolRowMap[$t].Box.Text = [string]$fresh[$t]
         }
@@ -606,7 +608,7 @@ function Update-ToolStatusDots {
 
 function Update-DepsBanner {
     $missing = @()
-    if (-not (Test-Path -LiteralPath ([string]$script:Settings.mkvmerge))) { $missing += 'MKVToolNix' }
+    if (-not ((Test-Path -LiteralPath ([string]$script:Settings.mkvmerge)) -and (Test-Path -LiteralPath ([string]$script:Settings.mkvextract)))) { $missing += 'MKVToolNix' }
     if (-not (Test-Path -LiteralPath ([string]$script:Settings.ffmpeg)))   { $missing += 'FFmpeg' }
     if (-not (Test-Path -LiteralPath ([string]$script:Settings.tvmv)))     { $missing += 'tvmv' }
     if ($missing.Count -gt 0 -and -not $script:DepsBannerDismissed) {
